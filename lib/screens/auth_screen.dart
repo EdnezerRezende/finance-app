@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/supabase_service.dart';
-import 'home_screen.dart';
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen({super.key});
+  /// O link de recuperação de senha não pôde ser usado.
+  final bool linkFailed;
+  const AuthScreen({super.key, this.linkFailed = false});
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -17,6 +18,22 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _isLogin = true;
   bool _isLoading = false;
   String? _error;
+  String? _info;
+
+  @override
+  void didUpdateWidget(AuthScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.linkFailed && !oldWidget.linkFailed) _error = _linkFailedMessage;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.linkFailed) _error = _linkFailedMessage;
+  }
+
+  static const _linkFailedMessage =
+      'O link venceu, já foi usado ou foi aberto em outro navegador. Peça um novo em "Esqueci minha senha".';
 
   @override
   void dispose() {
@@ -31,6 +48,7 @@ class _AuthScreenState extends State<AuthScreen> {
     setState(() {
       _isLoading = true;
       _error = null;
+      _info = null;
     });
 
     try {
@@ -40,25 +58,43 @@ class _AuthScreenState extends State<AuthScreen> {
           password: _passwordController.text,
         );
       } else {
-        await SupabaseService.signUp(
+        final response = await SupabaseService.signUp(
           email: _emailController.text.trim(),
           password: _passwordController.text,
         );
+        if (response.session == null && mounted) {
+          setState(() => _info = 'Enviamos um e-mail para você confirmar a conta.');
+        }
       }
+      // O AuthWrapper abre a tela inicial quando a sessão começa.
+    } catch (e) {
+      if (mounted) setState(() => _error = SupabaseService.authErrorMessage(e));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
 
+  Future<void> _forgotPassword() async {
+    final email = _emailController.text.trim();
+    if (!email.contains('@')) {
+      setState(() => _error = 'Preencha seu e-mail acima e toque de novo em "Esqueci minha senha".');
+      return;
+    }
+    setState(() {
+      _isLoading = true;
+      _error = null;
+      _info = null;
+    });
+    try {
+      await SupabaseService.sendPasswordReset(email);
       if (mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
-        );
+        setState(() => _info =
+            'Se houver uma conta com este e-mail, você receberá um link. Abra-o neste mesmo navegador.');
       }
     } catch (e) {
-      setState(() {
-        _error = e.toString();
-      });
+      if (mounted) setState(() => _error = SupabaseService.authErrorMessage(e));
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -200,6 +236,12 @@ class _AuthScreenState extends State<AuthScreen> {
                               ),
                             ),
 
+                          if (_info != null)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 16),
+                              child: Text(_info!, style: GoogleFonts.poppins(color: Colors.green.shade800, fontSize: 14)),
+                            ),
+
                           // Submit button
                           SizedBox(
                             width: double.infinity,
@@ -231,6 +273,11 @@ class _AuthScreenState extends State<AuthScreen> {
                                     ),
                             ),
                           ),
+                          if (_isLogin)
+                            TextButton(
+                              onPressed: _isLoading ? null : _forgotPassword,
+                              child: Text('Esqueci minha senha', style: GoogleFonts.poppins()),
+                            ),
                         ],
                       ),
                     ),
@@ -238,8 +285,9 @@ class _AuthScreenState extends State<AuthScreen> {
                   const SizedBox(height: 24),
 
                   // Toggle login/signup
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         _isLogin ? 'Não tem uma conta? ' : 'Já tem uma conta? ',
@@ -250,6 +298,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           setState(() {
                             _isLogin = !_isLogin;
                             _error = null;
+                            _info = null;
                           });
                         },
                         child: Text(

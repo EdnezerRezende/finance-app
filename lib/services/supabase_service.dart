@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/env_config.dart';
 
@@ -65,53 +66,24 @@ class SupabaseService {
     }
   }
 
-  // Initialize persistent session
-  static Future<void> initializePersistentSession() async {
-    try {
-      // Listen to auth state changes and maintain session
-      client.auth.onAuthStateChange.listen((data) {
-        final AuthChangeEvent event = data.event;
-        final Session? session = data.session;
-        
-        if (event == AuthChangeEvent.signedIn && session != null) {
-          // Session established, store user info if needed
-          _handleSignIn(session);
-        } else if (event == AuthChangeEvent.signedOut) {
-          // Handle sign out
-          _handleSignOut();
-        } else if (event == AuthChangeEvent.tokenRefreshed && session != null) {
-          // Token refreshed, update stored session
-          _handleTokenRefresh(session);
-        }
-      });
+  /// Envia o link de recuperação. No navegador, o link volta para este site.
+  static Future<void> sendPasswordReset(String email) => client.auth.resetPasswordForEmail(
+        email,
+        redirectTo: kIsWeb ? Uri.base.origin : null,
+      );
 
-      // Try to recover existing session
-      await _recoverSession();
-    } catch (e) {
-      print('Error initializing persistent session: $e');
-    }
-  }
-
-  static void _handleSignIn(Session session) {
-    // Session is automatically persisted by Supabase Flutter
-  }
-
-  static void _handleSignOut() {
-  }
-
-  static void _handleTokenRefresh(Session session) {
-    // Session is automatically updated by Supabase Flutter
-  }
-
-  static Future<void> _recoverSession() async {
-    try {
-      // Supabase Flutter automatically recovers sessions from local storage
-      final session = client.auth.currentSession;
-      if (session != null) {
-      }
-    } catch (e) {
-      print('No existing session to recover: $e');
-    }
+  static String authErrorMessage(Object error) {
+    if (error is! AuthException) return 'Algo deu errado. Verifique a conexão e tente de novo.';
+    return switch (error.code) {
+      'invalid_credentials' => 'E-mail ou senha incorretos.',
+      'email_not_confirmed' => 'Confirme seu e-mail antes de entrar.',
+      'user_already_exists' => 'Já existe uma conta com este e-mail.',
+      'same_password' => 'A nova senha precisa ser diferente da atual.',
+      'weak_password' => 'Senha fraca. Escolha uma mais longa e difícil de adivinhar.',
+      'over_email_send_rate_limit' || 'over_request_rate_limit' =>
+        'Muitas tentativas. Aguarde um pouco e tente de novo.',
+      _ => 'Não foi possível concluir. Tente de novo mais tarde.',
+    };
   }
 
   static Future<void> signOut() async {

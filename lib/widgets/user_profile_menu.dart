@@ -13,6 +13,7 @@ import '../providers/transaction_provider.dart';
 import '../screens/notifications_screen.dart';
 import '../screens/group_management_screen.dart';
 import '../screens/whatsapp_integration_screen.dart';
+import '../screens/change_password_screen.dart';
 
 /// Menu de perfil do usuário com avatar, badge de notificações e dropdown
 class UserProfileMenu extends StatefulWidget {
@@ -75,6 +76,14 @@ class _UserProfileMenuState extends State<UserProfileMenu> {
               child: _buildMenuItem(
                 Icons.chat,
                 'WhatsApp',
+              ),
+            ),
+            
+            PopupMenuItem<String>(
+              value: 'password',
+              child: _buildMenuItem(
+                Icons.lock,
+                'Alterar senha',
               ),
             ),
             
@@ -250,6 +259,12 @@ class _UserProfileMenuState extends State<UserProfileMenu> {
         break;
       case 'whatsapp':
         _navigateToWhatsApp(context);
+        break;
+      case 'password':
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const ChangePasswordScreen()),
+        );
         break;
       case 'logout':
         _showLogoutConfirmation(context);
