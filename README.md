@@ -1,209 +1,52 @@
-# Finanças Pessoais - App Flutter
+# Finanças Pessoais (finance-app)
 
-Um aplicativo completo de controle financeiro pessoal desenvolvido em Flutter com design moderno e funcionalidades avançadas.
+App Flutter de controle financeiro pessoal e em grupo, com Supabase no backend e versão web no Netlify.
 
-## 🚀 Funcionalidades
+- **Produção:** https://finance-app-personal.netlify.app
+- **Backend:** projeto Supabase `RFM` (`sa-east-1`)
+- **Estado:** retomado em dezembro de 2026
 
-### 💰 Gestão Financeira
-- **Transações**: Controle completo de receitas e despesas
-- **Categorização**: Organização por categorias personalizáveis
-- **Filtros por período**: Visualização mensal/anual dos dados
-- **Relatórios**: Gráficos e estatísticas detalhadas
+## O que o app faz
 
-### 💳 Cartões de Crédito
-- **Gerenciamento de cartões**: Cadastro e controle de múltiplos cartões
-- **Parcelas**: Sistema completo de parcelamento
-- **Limites e vencimentos**: Controle de limites e datas
+| Área | Observação |
+|---|---|
+| Login e cadastro por e-mail e senha | Não há recuperação de senha |
+| Transações por mês, com repetição mensal e marcação de pago | |
+| Relatórios por categoria e receitas x despesas | |
+| Cartões e lançamentos, com importação de CSV | Aceita vírgula ou ponto e vírgula, ignora repetidos |
+| Financiamentos, consórcios e empréstimos | |
+| Grupos (finanças compartilhadas) | Convite por e-mail já cadastrado, com aceite |
+| Avisos de vencimento de despesas, faturas e parcelas | Gerados no banco, 1 e 3 dias antes |
+| Lançamentos pelo WhatsApp | Depende da configuração da Meta (ver [Deploy](docs/deploy.md)) |
+| Dicas financeiras | Regras fixas; não usa IA |
 
-### 🏦 Financiamentos
-- **Consórcios, Empréstimos e Financiamentos**: Gestão completa
-- **Controle de parcelas**: Interface visual para marcar parcelas pagas
-- **Descontos e valores**: Registro de descontos obtidos
-- **Progresso visual**: Acompanhamento do percentual pago
+## Rodar localmente
 
-### 🤖 IA Advisor
-- **Recomendações inteligentes**: Sugestões baseadas em padrões de gastos
-- **Análise de comportamento**: Insights sobre hábitos financeiros
-- Comparativo receitas vs despesas
-- Análise mensal detalhada
-- Filtros por período
-- Exportação de dados
+Requer Flutter **3.47.1**, a mesma versão do Netlify.
 
-### 💳 Controle de Cartões de Crédito
-- Cadastro de múltiplos cartões
-- Controle de limites e saldos
-- Alertas de vencimento
-- Monitoramento de utilização
-- Cores personalizadas
-
-## 🛠️ Tecnologias Utilizadas
-
-- **Flutter** - Framework de desenvolvimento
-- **Provider** - Gerenciamento de estado
-- **SharedPreferences** - Armazenamento local
-- **fl_chart** - Gráficos e visualizações
-- **Google Fonts** - Tipografia
-- **flutter_animate** - Animações
-- **intl** - Internacionalização
-- **uuid** - Identificadores únicos
-
-## 📱 Estrutura do Projeto
-
-```
-lib/
-├── models/           # Modelos de dados
-│   ├── transaction.dart
-│   ├── credit_card.dart
-│   └── ai_recommendation.dart
-├── providers/        # Gerenciamento de estado
-│   ├── transaction_provider.dart
-│   ├── credit_card_provider.dart
-│   └── ai_provider.dart
-├── screens/          # Telas do aplicativo
-│   ├── home_screen.dart
-│   ├── add_transaction_screen.dart
-│   ├── ai_advisor_screen.dart
-│   ├── reports_screen.dart
-│   ├── credit_cards_screen.dart
-│   └── add_credit_card_screen.dart
-├── widgets/          # Componentes reutilizáveis
-│   ├── balance_card.dart
-│   ├── transaction_item.dart
-│   └── credit_card_widget.dart
-└── main.dart         # Arquivo principal
+```bash
+flutter pub get
+flutter run -d chrome --dart-define=SUPABASE_URL=<url> --dart-define=SUPABASE_ANON_KEY=<chave-anon>
 ```
 
-## 🎨 Design System
+As duas variáveis são lidas em tempo de compilação. O app **não** lê arquivos `.env`; para não digitar as chaves, use `--dart-define-from-file=<arquivo.json>` com um arquivo fora do git.
 
-### Cores
-- **Primária**: Azul (#2196F3)
-- **Sucesso**: Verde (#4CAF50)
-- **Atenção**: Laranja (#FF9800)
-- **Erro**: Vermelho (#F44336)
-- **Info**: Roxo (#9C27B0)
+## Testes
 
-### Tipografia
-- **Fonte**: Google Fonts - Poppins
-- **Títulos**: 18-24px, Bold
-- **Corpo**: 14-16px, Regular
-- **Legendas**: 12-14px, Medium
+```bash
+flutter test
+```
 
-### Componentes
-- Cards com bordas arredondadas (12px)
-- Sombras suaves para profundidade
-- Gradientes para destaque
-- Animações fluidas
+```bash
+node --test supabase/functions/whatsapp-webhook/lib.test.mjs
+```
 
-## 🚀 Como Executar
+## Documentação
 
-### Desenvolvimento Local
+- [Arquitetura](docs/arquitetura.md): camadas, telas, e fluxos
+- [Banco de dados](docs/banco-de-dados.md): tabelas, regras de acesso, funções e agendamentos
+- [Deploy](docs/deploy.md): Netlify, Supabase, verificação e retorno
 
-1. **Instalar dependências:**
-   ```bash
-   flutter pub get
-   ```
+### Documentos históricos
 
-2. **Configurar variáveis de ambiente:**
-   ```bash
-   # Copie o arquivo de exemplo
-   cp .env.example .env.local
-   
-   # Edite .env.local com suas credenciais do Supabase
-   SUPABASE_URL=https://seu-projeto.supabase.co
-   SUPABASE_ANON_KEY=sua-chave-anon-aqui
-   ```
-
-3. **Executar o aplicativo:**
-   ```bash
-   # Mobile
-   flutter run
-   
-   # Web com variáveis de ambiente
-   flutter run -d chrome --dart-define=SUPABASE_URL=sua-url --dart-define=SUPABASE_ANON_KEY=sua-chave
-   ```
-
-### Deploy no Netlify
-
-1. **Configurar variáveis de ambiente no Netlify:**
-   - Acesse seu dashboard do Netlify
-   - Vá em Site settings > Environment variables
-   - Adicione:
-     - `SUPABASE_URL`: URL do seu projeto Supabase
-     - `SUPABASE_ANON_KEY`: Chave anônima do Supabase
-
-2. **Deploy automático:**
-   - O arquivo `netlify.toml` já está configurado
-   - Push para o repositório GitHub conectado ao Netlify
-   - Build será executado automaticamente
-
-3. **Build manual:**
-   ```bash
-   flutter build web --dart-define=SUPABASE_URL=$SUPABASE_URL --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
-   ```
-
-## 📋 Pré-requisitos
-
-- Flutter SDK 3.0.0 ou superior
-- Dart 2.17.0 ou superior
-- Android Studio / VS Code
-- Emulador Android ou dispositivo físico
-
-## 🔧 Configuração
-
-1. Clone o repositório
-2. Execute `flutter pub get`
-3. Configure um emulador ou conecte um dispositivo
-4. Execute `flutter run`
-
-## 📱 Funcionalidades Principais
-
-### Dashboard
-- Visão geral financeira
-- Saldo atual em destaque
-- Ações rápidas
-- Transações recentes
-
-### Transações
-- Adicionar receitas e despesas
-- Categorização automática
-- Histórico completo
-- Filtros avançados
-
-### IA Financeira
-- Análise inteligente
-- Recomendações personalizadas
-- Alertas de gastos
-- Dicas de economia
-
-### Relatórios
-- Gráficos interativos
-- Análise por categoria
-- Comparativos mensais
-- Exportação de dados
-
-### Cartões de Crédito
-- Controle de múltiplos cartões
-- Alertas de vencimento
-- Monitoramento de limites
-- Cores personalizadas
-
-## 🤝 Contribuição
-
-1. Faça um fork do projeto
-2. Crie uma branch para sua feature
-3. Commit suas mudanças
-4. Push para a branch
-5. Abra um Pull Request
-
-## 📄 Licença
-
-Este projeto está sob a licença MIT. Veja o arquivo LICENSE para mais detalhes.
-
-## 👨‍💻 Desenvolvido por
-
-Sistema de Finanças Pessoais com IA - Flutter App
-
----
-
-**Versão**: 1.0.0  
-**Última atualização**: Janeiro 2025 
+Não refletem mais o sistema e servem só de referência: `NETLIFY_SETUP.md`, `lib/database/` e `database/`. Os SQLs dessas pastas divergem do banco real: **não os execute em produção**.

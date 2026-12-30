@@ -13,7 +13,9 @@ class CreditCardMasterProvider extends ChangeNotifier {
   String? get error => _error;
 
   void setCurrentGroup(String? groupId) {
+    if (_currentGroupId == groupId) return;
     _currentGroupId = groupId;
+    _cards = [];
     notifyListeners();
   }
 

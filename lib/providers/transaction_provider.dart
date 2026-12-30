@@ -4,14 +4,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import '../models/transaction.dart';
 import '../services/supabase_service.dart';
-import 'encryption_provider.dart';
 
 class TransactionProvider with ChangeNotifier {
   List<Transaction> _transactions = [];
   bool _isLoading = false;
   String? _error;
   String? _currentGroupId;
-  EncryptionProvider? _encryptionProvider;
   RealtimeChannel? _realtimeChannel;
   DateTime? _lastLoadedMonth;
 
@@ -20,22 +18,14 @@ class TransactionProvider with ChangeNotifier {
   String? get error => _error;
   String? get currentGroupId => _currentGroupId;
 
-  void setCurrentGroup(String? groupId) async {
+  void setCurrentGroup(String? groupId) {
     if (_currentGroupId != groupId) {
       _currentGroupId = groupId;
       _transactions.clear();
       
-      if (groupId != null && _encryptionProvider != null) {
-        await _encryptionProvider!.initializeGroupEncryption(groupId);
-      }
-      
       _subscribeRealtime();
       notifyListeners();
     }
-  }
-
-  void setEncryptionProvider(EncryptionProvider encryptionProvider) {
-    _encryptionProvider = encryptionProvider;
   }
 
   void _subscribeRealtime() {
@@ -87,16 +77,7 @@ class TransactionProvider with ChangeNotifier {
     final exists = _transactions.any((t) => t.id == record['id']);
     if (exists) return;
 
-    Transaction newTransaction;
-    if (_encryptionProvider?.isEncryptionEnabled == true) {
-      newTransaction = Transaction.fromSupabaseEncrypted(
-        record,
-        _encryptionProvider!.decryptField,
-        _encryptionProvider!.decryptNumericField,
-      );
-    } else {
-      newTransaction = Transaction.fromSupabase(record);
-    }
+    final newTransaction = Transaction.fromSupabase(record);
 
     if (_lastLoadedMonth != null &&
         (newTransaction.date.year != _lastLoadedMonth!.year ||
@@ -115,16 +96,7 @@ class TransactionProvider with ChangeNotifier {
     final index = _transactions.indexWhere((t) => t.id == record['id']);
     if (index == -1) return;
 
-    Transaction updated;
-    if (_encryptionProvider?.isEncryptionEnabled == true) {
-      updated = Transaction.fromSupabaseEncrypted(
-        record,
-        _encryptionProvider!.decryptField,
-        _encryptionProvider!.decryptNumericField,
-      );
-    } else {
-      updated = Transaction.fromSupabase(record);
-    }
+    final updated = Transaction.fromSupabase(record);
 
     _transactions[index] = updated;
     _transactions.sort((a, b) => b.date.compareTo(a.date));
@@ -208,15 +180,7 @@ class TransactionProvider with ChangeNotifier {
       _lastLoadedMonth = month;
       final data = await SupabaseService.getExpenses(month: month, groupId: _currentGroupId);
       
-      if (_encryptionProvider?.isEncryptionEnabled == true) {
-        _transactions = data.map((json) => Transaction.fromSupabaseEncrypted(
-          json, 
-          _encryptionProvider!.decryptField, 
-          _encryptionProvider!.decryptNumericField
-        )).toList();
-      } else {
-        _transactions = data.map((json) => Transaction.fromSupabase(json)).toList();
-      }
+      _transactions = data.map((json) => Transaction.fromSupabase(json)).toList();
       
       _transactions.sort((a, b) => b.date.compareTo(a.date));
     } catch (e) {
@@ -254,16 +218,7 @@ class TransactionProvider with ChangeNotifier {
     try {
       final data = await SupabaseService.getExpensesByDateRange(startDate, endDate, groupId: _currentGroupId);
       
-      // Descriptografar dados se a criptografia estiver habilitada
-      if (_encryptionProvider?.isEncryptionEnabled == true) {
-        _transactions = data.map((json) => Transaction.fromSupabaseEncrypted(
-          json, 
-          _encryptionProvider!.decryptField, 
-          _encryptionProvider!.decryptNumericField
-        )).toList();
-      } else {
-        _transactions = data.map((json) => Transaction.fromSupabase(json)).toList();
-      }
+      _transactions = data.map((json) => Transaction.fromSupabase(json)).toList();
       
       _transactions.sort((a, b) => b.date.compareTo(a.date));
     } catch (e) {
@@ -301,39 +256,15 @@ class TransactionProvider with ChangeNotifier {
         description: transaction.description,
         category: transaction.category,
         date: transaction.date,
+        isPago: transaction.isPago,
         userId: transaction.userId,
         groupId: _currentGroupId,
       );
 
-      // Criptografar dados antes de salvar se a criptografia estiver habilitada
-      Map<String, dynamic> transactionData;
-      if (_encryptionProvider?.isEncryptionEnabled == true) {
-        debugPrint('🔐 Criptografia HABILITADA - Criptografando transação');
-        debugPrint('🔐 Dados originais: ${newTransaction.description} - ${newTransaction.amount}');
-        transactionData = newTransaction.toSupabaseEncrypted(
-          _encryptionProvider!.encryptField,
-          _encryptionProvider!.encryptNumericField
-        );
-        debugPrint('🔐 Dados criptografados: ${transactionData['description']} - ${transactionData['amount']}');
-      } else {
-        debugPrint('❌ Criptografia DESABILITADA - Salvando dados sem criptografia');
-        transactionData = newTransaction.toSupabase();
-      }
-      
-      final data = await SupabaseService.insertExpense(transactionData);
-      
-      // Descriptografar dados ao criar o objeto de retorno
-      Transaction savedTransaction;
-      if (_encryptionProvider?.isEncryptionEnabled == true) {
-        savedTransaction = Transaction.fromSupabaseEncrypted(
-          data,
-          _encryptionProvider!.decryptField,
-          _encryptionProvider!.decryptNumericField
-        );
-      } else {
-        savedTransaction = Transaction.fromSupabase(data);
-      }
-      
+      final data = await SupabaseService.insertExpense(newTransaction.toSupabase());
+      final savedTransaction = Transaction.fromSupabase(data);
+      // O realtime pode ter entregue o registro antes.
+      _transactions.removeWhere((t) => t.id == savedTransaction.id);
       _transactions.add(savedTransaction);
       _transactions.sort((a, b) => b.date.compareTo(a.date));
     } catch (e) {
@@ -357,22 +288,7 @@ class TransactionProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      // Criptografar dados antes de atualizar se a criptografia estiver habilitada
-      Map<String, dynamic> transactionData;
-      if (_encryptionProvider?.isEncryptionEnabled == true) {
-        debugPrint('🔐 Criptografia HABILITADA - Criptografando transação atualizada');
-        debugPrint('🔐 Dados originais: ${transaction.description} - ${transaction.amount}');
-        transactionData = transaction.toSupabaseEncrypted(
-          _encryptionProvider!.encryptField,
-          _encryptionProvider!.encryptNumericField
-        );
-        debugPrint('🔐 Dados criptografados: ${transactionData['description']} - ${transactionData['amount']}');
-      } else {
-        debugPrint('❌ Criptografia DESABILITADA - Atualizando dados sem criptografia');
-        transactionData = transaction.toSupabase();
-      }
-      
-      await SupabaseService.updateExpense(transaction.id, transactionData);
+      await SupabaseService.updateExpense(transaction.id, transaction.toSupabase());
       
       final index = _transactions.indexWhere((t) => t.id == transaction.id);
       if (index != -1) {
@@ -426,7 +342,7 @@ class TransactionProvider with ChangeNotifier {
       final updatedTransaction = transaction.copyWith(isPago: !transaction.isPago);
 
       // Update in database
-      await SupabaseService.updateExpense(transactionId, updatedTransaction.toSupabase());
+      await SupabaseService.updateExpense(transactionId, {'isPago': updatedTransaction.isPago});
       
       // Update local state
       _transactions[transactionIndex] = updatedTransaction;

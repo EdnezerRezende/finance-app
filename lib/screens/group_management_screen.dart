@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../providers/group_provider.dart';
 import '../models/group.dart';
 import '../services/supabase_service.dart';
@@ -319,17 +320,17 @@ class _GroupManagementScreenState extends State<GroupManagementScreen>
                   backgroundColor: Color(0xFF2E7D32),
                   child: Icon(Icons.mail, color: Colors.white),
                 ),
-                title: Text('Convite para o grupo'),
-                subtitle: Text('De: ${invite.invitedBy ?? 'Desconhecido'}'),
+                title: Text('Convite para o grupo "${invite['group_name']}"'),
+                subtitle: Text('De: ${invite['invited_by'] ?? 'Desconhecido'}'),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     TextButton(
-                      onPressed: () => _respondToInvite(invite.id, false),
+                      onPressed: () => _respondToInvite(invite['group_id'], false),
                       child: const Text('Recusar', style: TextStyle(color: Colors.red)),
                     ),
                     ElevatedButton(
-                      onPressed: () => _respondToInvite(invite.id, true),
+                      onPressed: () => _respondToInvite(invite['group_id'], true),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF2E7D32),
                         foregroundColor: Colors.white,
@@ -472,12 +473,10 @@ class _GroupManagementScreenState extends State<GroupManagementScreen>
   }
 
   Future<void> _showDeleteConfirmation(Group group) async {
-    Navigator.of(context).pop(); // Fechar dialog de opções
-    
     final confirmed = await DialogUtils.showDeleteConfirmationDialog(
       context: context,
       title: 'Excluir Grupo',
-      message: 'Tem certeza que deseja excluir o grupo "${group.name}"?\n\nTodos os dados do grupo serão perdidos permanentemente. Esta ação não pode ser desfeita.',
+      message: 'Tem certeza que deseja excluir o grupo "${group.name}"?\n\nSó é possível excluir grupos sem lançamentos. Esta ação não pode ser desfeita.',
     );
 
     if (confirmed) {
@@ -510,7 +509,7 @@ class _GroupManagementScreenState extends State<GroupManagementScreen>
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Erro ao criar grupo: $e'),
+          content: Text(_errorText(e)),
           backgroundColor: Colors.red,
         ),
       );
@@ -538,16 +537,25 @@ class _GroupManagementScreenState extends State<GroupManagementScreen>
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Erro ao enviar convite: $e'),
+          content: Text(_errorText(e)),
           backgroundColor: Colors.red,
         ),
       );
     }
   }
 
-  Future<void> _respondToInvite(String inviteId, bool accept) async {
+  Future<void> _respondToInvite(String groupId, bool accept) async {
     final groupProvider = Provider.of<GroupProvider>(context, listen: false);
-    await groupProvider.respondToInvite(inviteId, accept);
+    try {
+      await groupProvider.respondToInvite(groupId, accept);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_errorText(e)), backgroundColor: Colors.red),
+      );
+      return;
+    }
+    if (!mounted) return;
     
     if (accept) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -562,6 +570,8 @@ class _GroupManagementScreenState extends State<GroupManagementScreen>
       );
     }
   }
+
+  String _errorText(Object e) => e is PostgrestException ? e.message : 'Algo deu errado: $e';
 
   String _getRoleDisplayName(String role) {
     switch (role) {
@@ -591,7 +601,9 @@ class _GroupManagementScreenState extends State<GroupManagementScreen>
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Erro ao excluir grupo: $e'),
+          content: Text(e is PostgrestException && e.code == '23503'
+              ? 'Este grupo tem lançamentos. Exclua-os antes de excluir o grupo.'
+              : _errorText(e)),
           backgroundColor: Colors.red,
         ),
       );

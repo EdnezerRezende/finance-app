@@ -1,47 +1,14 @@
-import 'dart:math';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class WhatsAppIntegrationService {
   static final _supabase = Supabase.instance.client;
 
-  static String generateVerificationCode() {
-    return (Random().nextInt(900000) + 100000).toString();
-  }
+  /// Número que recebe os comandos, definido no build. Vazio = ainda não configurado.
+  static const businessNumber = String.fromEnvironment('WHATSAPP_NUMBER');
 
-  static Future<String?> createIntegration(String groupId) async {
-    final userId = _supabase.auth.currentUser?.id;
-    if (userId == null) return null;
-
-    final code = generateVerificationCode();
-
-    final existing = await _supabase
-        .from('whatsapp_integrations')
-        .select()
-        .eq('user_id', userId)
-        .eq('group_id', groupId)
-        .maybeSingle();
-
-    if (existing != null) {
-      await _supabase
-          .from('whatsapp_integrations')
-          .update({
-            'verification_code': code,
-            'is_verified': false,
-            'is_active': true,
-          })
-          .eq('id', existing['id']);
-    } else {
-      await _supabase.from('whatsapp_integrations').insert({
-        'group_id': groupId,
-        'user_id': userId,
-        'verification_code': code,
-        'is_verified': false,
-        'is_active': true,
-      });
-    }
-
-    return code;
-  }
+  /// O código nasce no banco e vale por 10 minutos.
+  static Future<String> createIntegration(String groupId) async =>
+      await _supabase.rpc('create_whatsapp_link_code', params: {'p_group_id': groupId});
 
   static Future<Map<String, dynamic>?> getIntegrationStatus(String groupId) async {
     final userId = _supabase.auth.currentUser?.id;

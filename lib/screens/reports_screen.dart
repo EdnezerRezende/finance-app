@@ -295,10 +295,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Widget _buildIncomeVsExpenseChart(List<Transaction> transactions) {
     final income = transactions
-        .where((t) => t.type == TransactionType.ENTRADA)
+        .where((t) => t.isIncome)
         .fold(0.0, (sum, t) => sum + t.amount);
     final expenses = transactions
-        .where((t) => t.type == TransactionType.DESPESA)
+        .where((t) => t.isExpense)
         .fold(0.0, (sum, t) => sum + t.amount);
 
     if (income == 0 && expenses == 0) {

@@ -1,14 +1,12 @@
 import 'package:flutter/foundation.dart';
 import '../models/credit_card.dart';
 import '../services/supabase_service.dart';
-import 'encryption_provider.dart';
 
 class CreditCardProvider with ChangeNotifier {
   List<CreditCard> _creditCards = [];
   bool _isLoading = false;
   String? _error;
   String? _currentGroupId;
-  EncryptionProvider? _encryptionProvider;
 
   List<CreditCard> get creditCards => _creditCards;
   bool get isLoading => _isLoading;
@@ -22,11 +20,6 @@ class CreditCardProvider with ChangeNotifier {
       _creditCards.clear(); // Limpar dados antigos
       notifyListeners();
     }
-  }
-
-  // Setter para o encryption provider
-  void setEncryptionProvider(EncryptionProvider provider) {
-    _encryptionProvider = provider;
   }
 
   double get totalLimit => _creditCards.fold(0, (sum, card) => sum + card.creditLimit);

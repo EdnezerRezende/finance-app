@@ -24,7 +24,7 @@ class _AIAdvisorScreenState extends State<AIAdvisorScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'Consultor IA',
+          'Dicas Financeiras',
           style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
         ),
         backgroundColor: Colors.blue.shade600,
@@ -32,7 +32,7 @@ class _AIAdvisorScreenState extends State<AIAdvisorScreen> {
       ),
       body: Consumer<AIProvider>(
         builder: (context, aiProvider, child) {
-          return Column(
+          return ListView(
             children: [
               // Recomendações automáticas
               if (aiProvider.recommendations.isNotEmpty)
@@ -100,8 +100,7 @@ class _AIAdvisorScreenState extends State<AIAdvisorScreen> {
               ),
               
               // Histórico de conversas
-              Expanded(
-                child: aiProvider.chatHistory.isEmpty
+              aiProvider.chatHistory.isEmpty
                     ? Center(
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -121,7 +120,7 @@ class _AIAdvisorScreenState extends State<AIAdvisorScreen> {
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              'A IA está pronta para ajudar com suas finanças',
+                              'Tente economizar, investir, cartão ou orçamento',
                               style: GoogleFonts.poppins(
                                 fontSize: 14,
                                 color: Colors.grey.shade500,
@@ -131,6 +130,8 @@ class _AIAdvisorScreenState extends State<AIAdvisorScreen> {
                         ),
                       )
                     : ListView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
                         padding: const EdgeInsets.all(16),
                         itemCount: aiProvider.chatHistory.length,
                         itemBuilder: (context, index) {
@@ -141,7 +142,6 @@ class _AIAdvisorScreenState extends State<AIAdvisorScreen> {
                           );
                         },
                       ),
-              ),
             ],
           );
         },

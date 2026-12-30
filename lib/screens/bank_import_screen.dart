@@ -621,18 +621,20 @@ class _BankImportScreenState extends State<BankImportScreen> {
 
         final transactionProvider = Provider.of<CreditCardTransactionProvider>(context, listen: false);
         
-        await transactionProvider.addTransactions(transactions);
+        final imported = await transactionProvider.addTransactions(transactions);
+        final skipped = transactions.length - imported;
 
         setState(() {
           _importResults = [
-            '${transactions.length} transações importadas com sucesso',
+            '$imported transações importadas',
+            if (skipped > 0) '$skipped já existiam e foram ignoradas',
           ];
         });
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Dados importados com sucesso!',
+              imported > 0 ? 'Dados importados com sucesso!' : 'Nada novo para importar',
               style: GoogleFonts.poppins(),
             ),
             backgroundColor: Colors.green,

@@ -15,8 +15,6 @@ class WhatsAppIntegrationScreen extends StatefulWidget {
 }
 
 class _WhatsAppIntegrationScreenState extends State<WhatsAppIntegrationScreen> {
-  static const String _twilioSandboxNumber = '+14155238886';
-
   bool _isLoading = false;
   bool _waitingVerification = false;
   String? _verificationCode;
@@ -57,14 +55,21 @@ class _WhatsAppIntegrationScreenState extends State<WhatsAppIntegrationScreen> {
     setState(() => _isLoading = true);
 
     final groupProvider = context.read<GroupProvider>();
-    final code = await WhatsAppIntegrationService.createIntegration(
-      groupProvider.selectedGroupId!,
-    );
-
-    if (code == null || !mounted) {
+    final String code;
+    try {
+      code = await WhatsAppIntegrationService.createIntegration(groupProvider.selectedGroupId!);
+    } catch (e) {
+      if (!mounted) return;
       setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível gerar o código. Tente novamente.'),
+          backgroundColor: Colors.red,
+        ),
+      );
       return;
     }
+    if (!mounted) return;
 
     setState(() {
       _verificationCode = code;
@@ -74,7 +79,7 @@ class _WhatsAppIntegrationScreenState extends State<WhatsAppIntegrationScreen> {
 
     final message = Uri.encodeComponent('vincular $code');
     final whatsappUrl = Uri.parse(
-      'https://wa.me/${_twilioSandboxNumber.replaceAll('+', '')}?text=$message',
+      'https://wa.me/${WhatsAppIntegrationService.businessNumber}?text=$message',
     );
 
     if (await canLaunchUrl(whatsappUrl)) {
@@ -223,7 +228,7 @@ class _WhatsAppIntegrationScreenState extends State<WhatsAppIntegrationScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Envie mensagens de texto ou áudio para registrar transações sem abrir o app.',
+            'Envie mensagens de texto para registrar transações sem abrir o app.',
             style: GoogleFonts.poppins(
               color: Colors.white.withOpacity(0.9),
               fontSize: 14,
@@ -419,7 +424,9 @@ class _WhatsAppIntegrationScreenState extends State<WhatsAppIntegrationScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Toque no botão abaixo para vincular automaticamente.',
+            WhatsAppIntegrationService.businessNumber.isEmpty
+                ? 'O número do WhatsApp ainda está sendo configurado.'
+                : 'Toque no botão abaixo para vincular. O código vale por 10 minutos.',
             textAlign: TextAlign.center,
             style: GoogleFonts.poppins(
               fontSize: 13,
@@ -430,7 +437,7 @@ class _WhatsAppIntegrationScreenState extends State<WhatsAppIntegrationScreen> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              onPressed: _startVinculacao,
+              onPressed: WhatsAppIntegrationService.businessNumber.isEmpty ? null : _startVinculacao,
               icon: const Icon(Icons.chat, size: 22),
               label: const Text('Vincular WhatsApp'),
               style: ElevatedButton.styleFrom(
@@ -479,13 +486,6 @@ class _WhatsAppIntegrationScreenState extends State<WhatsAppIntegrationScreen> {
             'Texto',
             'Envie: "despesa 50 mercado"',
             Colors.blue,
-          ),
-          const SizedBox(height: 12),
-          _buildFeatureItem(
-            Icons.mic,
-            'Áudio',
-            'Grave: "Gastei 150 no restaurante"',
-            Colors.orange,
           ),
           const SizedBox(height: 12),
           _buildFeatureItem(
