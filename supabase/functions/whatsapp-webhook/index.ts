@@ -1,7 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
 import { dates, isSignatureValid, parseCommand } from "./lib.ts";
 
-const env = (name: string) => Deno.env.get(name) ?? "";
+// trim: um espaço ou quebra de linha colada junto invalidaria a chave.
+const env = (name: string) => (Deno.env.get(name) ?? "").trim();
 const ACCESS_TOKEN = env("WHATSAPP_ACCESS_TOKEN");
 const PHONE_NUMBER_ID = env("WHATSAPP_PHONE_NUMBER_ID");
 const VERIFY_TOKEN = env("WHATSAPP_VERIFY_TOKEN");
@@ -138,6 +139,11 @@ Deno.serve(async (req: Request) => {
   // Sem App Secret configurado nada passa: falha fechada.
   const raw = await req.text();
   if (!await isSignatureValid(raw, req.headers.get("x-hub-signature-256"), APP_SECRET)) {
+    // Só o formato, nunca o valor.
+    console.warn("Assinatura recusada:", JSON.stringify({
+      cabecalho: req.headers.has("x-hub-signature-256"),
+      appSecret: !APP_SECRET ? "ausente" : /^[0-9a-f]{32}$/.test(APP_SECRET) ? "formato certo" : "formato errado",
+    }));
     return new Response("Forbidden", { status: 403 });
   }
 
