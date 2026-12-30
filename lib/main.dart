@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthChangeEvent, AuthState;
 import '../providers/transaction_provider.dart';
 import '../providers/credit_card_provider.dart';
 import '../providers/credit_card_master_provider.dart';
@@ -14,11 +17,11 @@ import '../providers/notification_provider.dart';
 import 'services/supabase_service.dart';
 import 'screens/home_screen.dart';
 import 'screens/auth_screen.dart';
+import 'screens/change_password_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SupabaseService.initialize();
-  await SupabaseService.initializePersistentSession();
   runApp(const MyApp());
 }
 
@@ -103,6 +106,9 @@ class AuthWrapper extends StatefulWidget {
 class _AuthWrapperState extends State<AuthWrapper> {
   bool _isLoading = true;
   bool _isAuthenticated = false;
+  bool _recoveringPassword = false;
+  bool _linkFailed = false;
+  late final StreamSubscription<AuthState> _authSubscription;
 
   @override
   void initState() {
@@ -111,14 +117,22 @@ class _AuthWrapperState extends State<AuthWrapper> {
     _listenToAuthChanges();
   }
 
+  @override
+  void dispose() {
+    _authSubscription.cancel();
+    super.dispose();
+  }
+
   void _checkAuthState() async {
     try {
       final hasValidSession = await SupabaseService.hasValidSession();
+      if (!mounted) return;
       setState(() {
         _isAuthenticated = hasValidSession;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isAuthenticated = false;
         _isLoading = false;
@@ -127,11 +141,21 @@ class _AuthWrapperState extends State<AuthWrapper> {
   }
 
   void _listenToAuthChanges() {
-    SupabaseService.client.auth.onAuthStateChange.listen((data) {
-      final session = data.session;
+    _authSubscription = SupabaseService.client.auth.onAuthStateChange.listen((data) {
       setState(() {
-        _isAuthenticated = session != null;
+        _isAuthenticated = data.session != null;
+        if (data.event == AuthChangeEvent.passwordRecovery) {
+          _recoveringPassword = true;
+        } else if (data.event == AuthChangeEvent.userUpdated || data.session == null) {
+          _recoveringPassword = false;
+        }
       });
+    }, onError: (Object _) {
+      // Link do e-mail vencido, já usado ou aberto em outro navegador.
+      final link = Uri.base.toString();
+      if (link.contains('code=') || link.contains('error_description=')) {
+        setState(() => _linkFailed = true);
+      }
     });
   }
 
@@ -160,6 +184,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
       );
     }
 
-    return _isAuthenticated ? const HomeScreen() : const AuthScreen();
+    if (!_isAuthenticated) return AuthScreen(linkFailed: _linkFailed);
+    return _recoveringPassword ? const ChangePasswordScreen(recovering: true) : const HomeScreen();
   }
 } 

@@ -26,6 +26,10 @@ flutter build web --release --dart-define=SUPABASE_URL=<url> --dart-define=SUPAB
 2. Na Meta, aponte o webhook para `https://<projeto>.supabase.co/functions/v1/whatsapp-webhook`, com o mesmo token de verificação, e assine o campo `messages`.
 3. No Netlify, defina `WHATSAPP_NUMBER` (só dígitos, com 55 e DDD) e publique de novo. Sem ela, o botão de vincular fica desativado.
 
+## Recuperação de senha
+
+O link do e-mail volta para o site. No Supabase, em Authentication, URL Configuration, coloque o endereço publicado em Site URL e em Redirect URLs. O e-mail padrão do Supabase só chega a membros da organização; para outras pessoas, configure um SMTP próprio.
+
 ## Banco
 
 Ordem recomendada para qualquer mudança:
