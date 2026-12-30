@@ -297,7 +297,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
       
       showDialog(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (dialogContext) => AlertDialog(
           title: const Text('Convite para Grupo'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -316,14 +316,14 @@ class _NotificationsScreenState extends State<NotificationsScreen>
           actions: [
             TextButton(
               onPressed: () {
-                Navigator.of(context).pop();
-                _rejectGroupInvite(context, notification);
+                Navigator.of(dialogContext).pop();
+                _rejectGroupInvite(context, notification, groupId);
               },
               child: const Text('Recusar'),
             ),
             ElevatedButton(
               onPressed: () {
-                Navigator.of(context).pop();
+                Navigator.of(dialogContext).pop();
                 _acceptGroupInvite(context, notification, groupId);
               },
               child: const Text('Aceitar'),
@@ -340,8 +340,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     try {
       final groupProvider = Provider.of<GroupProvider>(context, listen: false);
       
-      // Recarregar grupos para incluir o novo grupo
-      await groupProvider.loadUserGroups();
+      await groupProvider.respondToInvite(groupId, true);
       
       // Marcar notificação como lida
       Provider.of<NotificationProvider>(context, listen: false)
@@ -363,15 +362,18 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     }
   }
 
-  void _rejectGroupInvite(BuildContext context, app_notification.Notification notification) async {
+  void _rejectGroupInvite(BuildContext context, app_notification.Notification notification, String? groupId) async {
     try {
       final confirmed = await DialogUtils.showDeleteConfirmationDialog(
         context: context,
-        title: 'Remover Notificação',
-        message: 'Tem certeza que deseja remover esta notificação?\n\nEsta ação não pode ser desfeita.',
+        title: 'Recusar convite',
+        message: 'Tem certeza que deseja recusar este convite?',
       );
       
       if (confirmed) {
+        if (groupId != null) {
+          await Provider.of<GroupProvider>(context, listen: false).respondToInvite(groupId, false);
+        }
         // Marcar notificação como lida e remover
         final notificationProvider = Provider.of<NotificationProvider>(context, listen: false);
         await notificationProvider.deleteNotification(notification.id);

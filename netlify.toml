@@ -1,11 +1,11 @@
 [build]
   publish = "build/web"
   command = """
-git clone https://github.com/flutter/flutter.git -b 3.32.8 --depth 1
+git clone https://github.com/flutter/flutter.git -b 3.47.1 --depth 1
 export PATH="$(pwd)/flutter/bin:$PATH"
 flutter config --enable-web
 flutter pub get
-flutter build web --dart-define=SUPABASE_URL=$SUPABASE_URL --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY --release 2>&1
+flutter build web --dart-define=SUPABASE_URL=$SUPABASE_URL --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY --dart-define=WHATSAPP_NUMBER=$WHATSAPP_NUMBER --release 2>&1
 """
 
 [build.environment]
@@ -15,3 +15,10 @@ flutter build web --dart-define=SUPABASE_URL=$SUPABASE_URL --dart-define=SUPABAS
   from = "/*"
   to = "/index.html"
   status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'ai_advisor_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/credit_card_provider.dart';
@@ -10,7 +11,6 @@ import '../providers/installment_provider.dart';
 import '../providers/date_provider.dart';
 import '../providers/finance_provider.dart';
 import '../providers/group_provider.dart';
-import '../providers/encryption_provider.dart';
 import '../providers/notification_provider.dart';
 import '../widgets/balance_card.dart';
 import '../widgets/group_selector.dart';
@@ -35,30 +35,34 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
+  late final GroupProvider _groupProvider;
+  late final DateProvider _dateProvider;
 
   @override
   void initState() {
     super.initState();
-    _initializeApp();
+    _groupProvider = Provider.of<GroupProvider>(context, listen: false);
+    _dateProvider = Provider.of<DateProvider>(context, listen: false);
+    // Os providers notificam ouvintes, o que não é permitido durante o build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _initializeApp();
+    });
   }
 
   Future<void> _initializeApp() async {
     final groupProvider = Provider.of<GroupProvider>(context, listen: false);
     final dateProvider = Provider.of<DateProvider>(context, listen: false);
-    final encryptionProvider = Provider.of<EncryptionProvider>(context, listen: false);
     final notificationProvider = Provider.of<NotificationProvider>(context, listen: false);
     final transactionProvider = Provider.of<TransactionProvider>(context, listen: false);
     final financeProvider = Provider.of<FinanceProvider>(context, listen: false);
     final creditCardProvider = Provider.of<CreditCardProvider>(context, listen: false);
-    
-    // Inicializar criptografia primeiro
-    await encryptionProvider.initializeEncryption();
     
     // Inicializar sistema de notificações
     await notificationProvider.initialize();
     
     // Aguardar carregamento dos grupos
     await groupProvider.loadUserGroups();
+    if (!mounted) return;
     
     // Se há grupos disponíveis, selecionar o primeiro automaticamente
     if (groupProvider.userGroups.isNotEmpty && groupProvider.selectedGroupId == null) {
@@ -93,11 +97,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  String? _activeGroupId;
+
   void _onGroupChanged() {
     if (!mounted) return;
     
     final groupProvider = Provider.of<GroupProvider>(context, listen: false);
-    if (groupProvider.selectedGroupId != null) {
+    // O provider notifica a cada carregamento; só recarrega se o grupo mudou.
+    if (groupProvider.selectedGroupId != null && groupProvider.selectedGroupId != _activeGroupId) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _updateProvidersWithGroup();
@@ -123,18 +130,15 @@ class _HomeScreenState extends State<HomeScreen> {
     final selectedGroupId = groupProvider.selectedGroupId;
     
     if (selectedGroupId != null) {
+      _activeGroupId = selectedGroupId;
       final transactionProvider = Provider.of<TransactionProvider>(context, listen: false);
       final financeProvider = Provider.of<FinanceProvider>(context, listen: false);
       final creditCardProvider = Provider.of<CreditCardProvider>(context, listen: false);
       final installmentProvider = Provider.of<InstallmentProvider>(context, listen: false);
-      final encryptionProvider = Provider.of<EncryptionProvider>(context, listen: false);
       
       transactionProvider.setCurrentGroup(selectedGroupId);
-      transactionProvider.setEncryptionProvider(encryptionProvider);
       financeProvider.setCurrentGroup(selectedGroupId);
-      financeProvider.setEncryptionProvider(encryptionProvider);
       creditCardProvider.setCurrentGroup(selectedGroupId);
-      creditCardProvider.setEncryptionProvider(encryptionProvider);
       installmentProvider.setCurrentGroup(selectedGroupId);
       
       // Configurar novos providers
@@ -179,10 +183,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
-    final groupProvider = Provider.of<GroupProvider>(context, listen: false);
-    final dateProvider = Provider.of<DateProvider>(context, listen: false);
-    groupProvider.removeListener(_onGroupChanged);
-    dateProvider.removeListener(_onDateChanged);
+    _groupProvider.removeListener(_onGroupChanged);
+    _dateProvider.removeListener(_onDateChanged);
     super.dispose();
   }
 
@@ -339,10 +341,15 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: _buildQuickActionCard(
-                  'Consultar IA',
-                  Icons.psychology,
+                  'Dicas Financeiras',
+                  Icons.lightbulb,
                   Colors.blue,
-                  () => setState(() => _currentIndex = 2),
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const AIAdvisorScreen(),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -498,11 +505,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildCreditCardsPreview() {
-    return Consumer2<InstallmentProvider, DateProvider>(
-      builder: (context, installmentProvider, dateProvider, child) {
-        final currentMonthInstallments = installmentProvider.currentMonthInstallments(dateProvider.selectedMonth);
-        final totalValue = currentMonthInstallments.fold(0.0, (sum, installment) => sum + installment.valor);
-        final installmentCount = currentMonthInstallments.length;
+    return Consumer2<CreditCardTransactionProvider, DateProvider>(
+      builder: (context, cardProvider, dateProvider, child) {
+        final month = dateProvider.selectedMonth;
+        final purchases = cardProvider.transactions
+            .where((t) => !t.isPayment && t.referenceMonth == month.month && t.referenceYear == month.year)
+            .toList();
+        final totalValue = purchases.fold(0.0, (sum, t) => sum + t.amount);
 
         return Container(
           margin: const EdgeInsets.all(16),
@@ -533,7 +542,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              if (installmentCount == 0)
+              if (purchases.isEmpty)
                 Container(
                   padding: const EdgeInsets.all(32),
                   child: Center(
@@ -546,7 +555,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'Nenhuma parcela este mês',
+                          'Nenhum lançamento este mês',
                           style: GoogleFonts.poppins(
                             fontSize: 16,
                             color: Colors.grey.shade600,
@@ -569,8 +578,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: _buildSummaryCard(
-                        'Parcelas',
-                        '$installmentCount',
+                        'Lançamentos',
+                        '${purchases.length}',
                         Colors.orange,
                       ),
                     ),

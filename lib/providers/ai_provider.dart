@@ -33,7 +33,7 @@ class AIProvider with ChangeNotifier {
   }
 
   Future<void> askQuestion(String question) async {
-    // Simular resposta da IA
+    // Dicas por palavra-chave; não há modelo de IA.
     final answer = _generateAIResponse(question);
     
     _chatHistory.add({
@@ -66,7 +66,7 @@ class AIProvider with ChangeNotifier {
     } else if (lowerQuestion.contains('orçamento') || lowerQuestion.contains('planejamento')) {
       return 'Para criar um bom orçamento: 1) Liste todas suas receitas e despesas; 2) Categorize os gastos; 3) Defina limites para cada categoria; 4) Acompanhe mensalmente e ajuste quando necessário.';
     } else {
-      return 'Essa é uma ótima pergunta sobre finanças! Baseado nos seus dados, recomendo que você: 1) Monitore seus gastos regularmente; 2) Estabeleça metas financeiras claras; 3) Busque sempre equilibrar receitas e despesas. Se tiver dúvidas específicas, posso ajudar com mais detalhes!';
+      return 'Ainda não tenho uma dica específica para isso. De forma geral: 1) Monitore seus gastos regularmente; 2) Estabeleça metas financeiras claras; 3) Busque sempre equilibrar receitas e despesas.';
     }
   }
 
@@ -156,10 +156,10 @@ class AIProvider with ChangeNotifier {
 
     // Recomendação de investimento se houver saldo positivo
     final totalIncome = transactions
-        .where((t) => t.type == TransactionType.ENTRADA)
+        .where((t) => t.isIncome)
         .fold(0.0, (sum, t) => sum + t.amount);
     final totalExpenses = transactions
-        .where((t) => t.type == TransactionType.DESPESA)
+        .where((t) => t.isExpense)
         .fold(0.0, (sum, t) => sum + t.amount);
     
     if (totalIncome > totalExpenses) {
@@ -178,10 +178,20 @@ class AIProvider with ChangeNotifier {
       ));
     }
 
-    // Adicionar novas recomendações
-    for (final recommendation in recommendations) {
-      await addRecommendation(recommendation);
-    }
+    // Substitui: acumular repetia as mesmas recomendações a cada carregamento.
+    _recommendations = recommendations;
+    await saveRecommendations();
+    notifyListeners();
+  }
+
+  /// Limpa os dados locais ao sair da conta.
+  Future<void> clearData() async {
+    _recommendations = [];
+    _chatHistory = [];
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_storageKey);
+    await prefs.remove(_chatStorageKey);
+    notifyListeners();
   }
 
 } 

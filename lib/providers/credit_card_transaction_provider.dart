@@ -14,7 +14,9 @@ class CreditCardTransactionProvider extends ChangeNotifier {
   String? get error => _error;
 
   void setCurrentGroup(String? groupId) {
+    if (_currentGroupId == groupId) return;
     _currentGroupId = groupId;
+    _transactions = [];
     notifyListeners();
   }
 
@@ -128,38 +130,46 @@ class CreditCardTransactionProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> addTransactions(List<CreditCardTransaction> transactions) async {
-    if (!SupabaseService.isLoggedIn) {
-      _error = 'Usuário não autenticado';
-      notifyListeners();
-      return;
-    }
+  /// Importa em um único insert (ou grava tudo, ou nada) e pula o que já existe
+  /// no cartão. Retorna quantas foram gravadas; lança erro se falhar.
+  Future<int> addTransactions(List<CreditCardTransaction> transactions) async {
+    final groupId = _currentGroupId;
+    if (!SupabaseService.isLoggedIn) throw Exception('Usuário não autenticado');
+    if (groupId == null) throw Exception('Nenhum grupo selecionado');
+    if (transactions.isEmpty) return 0;
 
-    _isLoading = true;
-    _error = null;
+    final existing = (await SupabaseService.getCreditCardTransactions(
+      groupId: groupId,
+      cardId: transactions.first.creditCardId,
+    )).map(CreditCardTransaction.fromSupabase).toList();
+    final fresh = withoutDuplicates(transactions, existing);
+    if (fresh.isEmpty) return 0;
+
+    final saved = await SupabaseService.insertCreditCardTransactions([
+      for (final t in fresh) t.copyWith(groupId: groupId).toSupabase(),
+    ]);
+    _transactions.addAll(saved.map(CreditCardTransaction.fromSupabase));
     notifyListeners();
+    return saved.length;
+  }
 
-    try {
-      for (final transaction in transactions) {
-        final newTransaction = transaction.copyWith(
-          groupId: _currentGroupId,
-        );
-
-        final transactionData = newTransaction.toSupabase(includeId: false);
-        final data = await SupabaseService.insertCreditCardTransaction(transactionData);
-        final savedTransaction = CreditCardTransaction.fromSupabase(data);
-        
-        _transactions.add(savedTransaction);
-      }
-      
-      debugPrint('CreditCardTransactionProvider: ${transactions.length} transações salvas');
-    } catch (e) {
-      _error = 'Erro ao adicionar transações: $e';
-      debugPrint('Error adding credit card transactions: $e');
-    } finally {
-      _isLoading = false;
-      notifyListeners();
+  /// Compara por quantidade: duas compras iguais no mesmo dia são legítimas,
+  /// reimportar o mesmo arquivo não.
+  static List<CreditCardTransaction> withoutDuplicates(
+    List<CreditCardTransaction> incoming,
+    List<CreditCardTransaction> existing,
+  ) {
+    String key(CreditCardTransaction t) =>
+        '${t.creditCardId}|${t.transactionDate.toIso8601String().split('T')[0]}|${t.description}|${t.amount.toStringAsFixed(2)}';
+    final counts = <String, int>{};
+    for (final t in existing) {
+      counts[key(t)] = (counts[key(t)] ?? 0) + 1;
     }
+    return incoming.where((t) {
+      final left = counts[key(t)] ?? 0;
+      if (left > 0) counts[key(t)] = left - 1;
+      return left == 0;
+    }).toList();
   }
 
   Future<void> updateTransaction(CreditCardTransaction transaction) async {

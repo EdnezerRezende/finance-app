@@ -3,6 +3,13 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../providers/notification_provider.dart';
 import '../providers/group_provider.dart';
+import '../providers/ai_provider.dart';
+import '../providers/credit_card_provider.dart';
+import '../providers/credit_card_master_provider.dart';
+import '../providers/credit_card_transaction_provider.dart';
+import '../providers/finance_provider.dart';
+import '../providers/installment_provider.dart';
+import '../providers/transaction_provider.dart';
 import '../screens/notifications_screen.dart';
 import '../screens/group_management_screen.dart';
 import '../screens/whatsapp_integration_screen.dart';
@@ -284,17 +291,17 @@ class _UserProfileMenuState extends State<UserProfileMenu> {
   void _showLogoutConfirmation(BuildContext context) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Confirmar Saída'),
         content: const Text('Tem certeza que deseja sair da sua conta?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('Cancelar'),
           ),
           ElevatedButton(
             onPressed: () {
-              Navigator.of(context).pop();
+              Navigator.of(dialogContext).pop();
               _performLogout(context);
             },
             style: ElevatedButton.styleFrom(
@@ -317,17 +324,19 @@ class _UserProfileMenuState extends State<UserProfileMenu> {
       
       groupProvider.clearData();
       notificationProvider.clearData();
+      // Nada da conta anterior pode ficar na memória para o próximo login.
+      Provider.of<TransactionProvider>(context, listen: false).setCurrentGroup(null);
+      Provider.of<FinanceProvider>(context, listen: false).setCurrentGroup(null);
+      Provider.of<CreditCardProvider>(context, listen: false).setCurrentGroup(null);
+      Provider.of<CreditCardMasterProvider>(context, listen: false).setCurrentGroup(null);
+      Provider.of<CreditCardTransactionProvider>(context, listen: false).setCurrentGroup(null);
+      Provider.of<InstallmentProvider>(context, listen: false).setCurrentGroup(null);
+      await Provider.of<AIProvider>(context, listen: false).clearData();
       
       // Fazer logout no Supabase
       await _supabase.auth.signOut();
       
-      // Navegar para tela de login (assumindo que existe uma rota named)
-      if (context.mounted) {
-        Navigator.of(context).pushNamedAndRemoveUntil(
-          '/login',
-          (route) => false,
-        );
-      }
+      // O AuthWrapper mostra o login quando a sessão termina.
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

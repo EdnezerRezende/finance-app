@@ -94,16 +94,13 @@ class SupabaseService {
 
   static void _handleSignIn(Session session) {
     // Session is automatically persisted by Supabase Flutter
-    print('User signed in: ${session.user.email}');
   }
 
   static void _handleSignOut() {
-    print('User signed out');
   }
 
   static void _handleTokenRefresh(Session session) {
     // Session is automatically updated by Supabase Flutter
-    print('Token refreshed for: ${session.user.email}');
   }
 
   static Future<void> _recoverSession() async {
@@ -111,7 +108,6 @@ class SupabaseService {
       // Supabase Flutter automatically recovers sessions from local storage
       final session = client.auth.currentSession;
       if (session != null) {
-        print('Session recovered for: ${session.user.email}');
       }
     } catch (e) {
       print('No existing session to recover: $e');
@@ -132,10 +128,10 @@ class SupabaseService {
     
     if (month != null) {
       final startDate = DateTime(month.year, month.month, 1);
-      final endDate = DateTime(month.year, month.month + 1, 0);
+      final nextMonth = DateTime(month.year, month.month + 1, 1);
       query = query
           .gte('date', startDate.toIso8601String())
-          .lte('date', endDate.toIso8601String());
+          .lt('date', nextMonth.toIso8601String());
     }
     
     final response = await query.order('date', ascending: false);
@@ -294,30 +290,6 @@ class SupabaseService {
         .from('finances')
         .delete()
         .eq('id', id);
-  }
-
-  // Database methods for user profile
-  static Future<Map<String, dynamic>?> getUserProfile() async {
-    try {
-      final response = await client
-          .from('usuario')
-          .select()
-          .eq('user_id', currentUser!.id)
-          .maybeSingle();
-      return response;
-    } catch (e) {
-      return null;
-    }
-  }
-
-  static Future<Map<String, dynamic>> upsertUserProfile(Map<String, dynamic> profile) async {
-    profile['user_id'] = currentUser!.id;
-    final response = await client
-        .from('usuario')
-        .upsert(profile)
-        .select()
-        .single();
-    return response;
   }
 
   // Purchase methods (compras parceladas)
@@ -505,47 +477,6 @@ class SupabaseService {
     return response;
   }
 
-  static Future<Map<String, dynamic>> createGroup(String name, String description) async {
-    if (!isLoggedIn) throw Exception('User not authenticated');
-    
-    final groupData = {
-      'name': name,
-      'description': description,
-      'owner_id': currentUser!.id,
-      'created_at': DateTime.now().toIso8601String(),
-    };
-    
-    final response = await client
-        .from('groups')
-        .insert(groupData)
-        .select()
-        .single();
-    
-    // Add creator as group owner
-    await client
-        .from('group_members')
-        .insert({
-          'group_id': response['id'],
-          'user_id': currentUser!.id,
-          'user_email': currentUser!.email!,
-          'role': 'owner',
-          'status': 'active',
-          'joined_at': DateTime.now().toIso8601String(),
-        });
-    
-    return response;
-  }
-
-  static Future<void> deleteGroup(String groupId) async {
-    if (!isLoggedIn) throw Exception('User not authenticated');
-    
-    await client
-        .from('groups')
-        .delete()
-        .eq('id', groupId)
-        .eq('owner_id', currentUser!.id);
-  }
-
   static Future<List<Map<String, dynamic>>> getGroupMembers(String groupId) async {
     if (!isLoggedIn) throw Exception('User not authenticated');
     
@@ -555,90 +486,6 @@ class SupabaseService {
         .eq('group_id', groupId)
         .order('joined_at', ascending: true);
     return response;
-  }
-
-  static Future<void> inviteUserToGroup(String groupId, String userEmail) async {
-    if (!isLoggedIn) throw Exception('User not authenticated');
-    
-    // Check if user is already a member
-    final existingMember = await client
-        .from('group_members')
-        .select('id')
-        .eq('group_id', groupId)
-        .eq('user_email', userEmail)
-        .maybeSingle();
-    
-    if (existingMember != null) {
-      throw Exception('User is already a member of this group');
-    }
-    
-    await client
-        .from('group_members')
-        .insert({
-          'group_id': groupId,
-          'user_email': userEmail,
-          'role': 'member',
-          'status': 'pending',
-          'invited_by': currentUser!.id,
-          'invited_at': DateTime.now().toIso8601String(),
-        });
-  }
-
-  static Future<List<Map<String, dynamic>>> getPendingInvites() async {
-    if (!isLoggedIn) throw Exception('User not authenticated');
-    
-    final response = await client
-        .from('group_members')
-        .select('''
-          *,
-          groups!inner(name),
-          inviter:invited_by(email)
-        ''')
-        .eq('user_email', currentUser!.email!)
-        .eq('status', 'pending')
-        .order('invited_at', ascending: false);
-    return response;
-  }
-
-  static Future<void> respondToGroupInvite(String inviteId, bool accept) async {
-    if (!isLoggedIn) throw Exception('User not authenticated');
-    
-    if (accept) {
-      await client
-          .from('group_members')
-          .update({
-            'status': 'active',
-            'user_id': currentUser!.id,
-            'joined_at': DateTime.now().toIso8601String(),
-          })
-          .eq('id', inviteId)
-          .eq('user_email', currentUser!.email!);
-    } else {
-      await client
-          .from('group_members')
-          .delete()
-          .eq('id', inviteId)
-          .eq('user_email', currentUser!.email!);
-    }
-  }
-
-  static Future<void> removeGroupMember(String groupId, String memberId) async {
-    if (!isLoggedIn) throw Exception('User not authenticated');
-    
-    await client
-        .from('group_members')
-        .delete()
-        .eq('id', memberId)
-        .eq('group_id', groupId);
-  }
-
-  static Future<void> updateMemberRole(String memberId, String newRole) async {
-    if (!isLoggedIn) throw Exception('User not authenticated');
-    
-    await client
-        .from('group_members')
-        .update({'role': newRole})
-        .eq('id', memberId);
   }
 
   // ============================================================================
@@ -737,6 +584,10 @@ class SupabaseService {
         .single();
     
     return response;
+  }
+
+  static Future<List<Map<String, dynamic>>> insertCreditCardTransactions(List<Map<String, dynamic>> data) async {
+    return await client.from('credit_card_transactions').insert(data).select();
   }
 
   static Future<void> updateCreditCardTransaction(String id, Map<String, dynamic> data) async {

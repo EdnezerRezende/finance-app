@@ -1,3 +1,4 @@
+import '../utils/currency_display.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -61,7 +62,7 @@ class BalanceCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'R\$ ${balance.abs().toStringAsFixed(2)}',
+            CurrencyDisplay.formatCurrency(balance),
             style: GoogleFonts.poppins(
               fontSize: 32,
               color: Colors.white,
@@ -121,7 +122,7 @@ class BalanceCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'R\$ ${value.toStringAsFixed(2)}',
+            CurrencyDisplay.formatCurrency(value),
             style: GoogleFonts.poppins(
               fontSize: 14,
               color: Colors.white,

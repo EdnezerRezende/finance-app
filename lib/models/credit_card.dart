@@ -81,38 +81,6 @@ class CreditCard {
     return data;
   }
 
-  /// Converte para Map do Supabase com campos criptografados
-  Map<String, dynamic> toSupabaseEncrypted(
-    String Function(String) encryptField,
-    String Function(double) encryptNumericField,
-    {bool includeId = false}
-  ) {
-    final data = {
-      'card_name': encryptField(name), // Criptografar nome do cartão
-      'card_number_masked': cardNumberMasked, // Manter mascarado (não sensível)
-      'bank_name': bankName, // Manter banco (não sensível)
-      'card_type': cardType,
-      'credit_limit': encryptNumericField(creditLimit), // Criptografar limite
-      'available_limit': encryptNumericField(availableLimit), // Criptografar limite disponível
-      'current_balance': encryptNumericField(currentBalance), // Criptografar saldo atual
-      'closing_day': closingDay,
-      'due_day': dueDay,
-      'is_active': isActive,
-      'card_color': cardColor,
-      'group_id': groupId,
-      'mes': mes,
-      'ano': ano,
-      'created_at': createdAt.toIso8601String(),
-      'updated_at': updatedAt.toIso8601String(),
-    };
-    
-    if (includeId) {
-      data['id'] = id;
-    }
-    
-    return data;
-  }
-
   // Create from Supabase data
   factory CreditCard.fromSupabase(Map<String, dynamic> json) {
     return CreditCard(
