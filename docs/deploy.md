@@ -25,6 +25,9 @@ flutter build web --release --dart-define=SUPABASE_URL=<url> --dart-define=SUPAB
 1. No Supabase, cadastre os quatro segredos da função (ver [Banco de dados](banco-de-dados.md)). O App Secret fica em Meta for Developers, Configurações do app, Básico.
 2. Na Meta, aponte o webhook para `https://<projeto>.supabase.co/functions/v1/whatsapp-webhook`, com o mesmo token de verificação, e assine o campo `messages`.
 3. No Netlify, defina `WHATSAPP_NUMBER` (só dígitos, com 55 e DDD) e publique de novo. Sem ela, o botão de vincular fica desativado.
+4. Publique o app na Meta. Antes disso ela só entrega os testes do painel, nem as mensagens do administrador. Política, termos e exclusão de dados: `/privacidade.html`, `#termos` e `#exclusao`. Ícone: `docs/meta/icone-app.png`.
+
+Se a função responder 403, o log dela diz se falta a assinatura ou se o App Secret está ausente ou com formato errado.
 
 ## Recuperação de senha
 
